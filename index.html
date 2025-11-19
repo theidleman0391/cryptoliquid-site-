@@ -1,0 +1,674 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Crypto Liquid</title>
+
+  <link rel="icon" type="image/png" href="favicon.svg" />
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap"
+    rel="stylesheet">
+
+  <style>
+    :root {
+      --bg-a: #11121a;
+      --bg-b: #0c0d13;
+      --panel: #1F1F1F;
+      --panel-2: #2A2A2A;
+      --border: #333333;
+      --accent: #FF007A;
+      --text: #F0F0F0;
+      --gain: #22c55e;
+      --loss: #ef4444;
+    }
+
+    html,
+    body {
+      background:
+        radial-gradient(1200px 800px at 20% -10%, #171829 0%, transparent 60%),
+        radial-gradient(1200px 900px at 110% 110%, #19162a 0%, transparent 55%),
+        linear-gradient(180deg, var(--bg-a) 0%, var(--bg-b) 100%);
+      color: var(--text);
+      font-family: "Space Grotesk", system-ui, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    .orb-bg:before,
+    .orb-bg:after {
+      content: "";
+      position: fixed;
+      z-index: -1;
+      filter: blur(90px);
+      opacity: .5;
+      pointer-events: none;
+    }
+
+    .orb-bg:before {
+      top: -140px;
+      left: -140px;
+      width: 420px;
+      height: 420px;
+      background:
+        radial-gradient(40% 40% at 30% 30%, rgba(255, 0, 122, .32), transparent 70%),
+        radial-gradient(35% 35% at 70% 70%, rgba(56, 189, 248, .24), transparent 70%);
+    }
+
+    .orb-bg:after {
+      bottom: -140px;
+      right: -160px;
+      width: 520px;
+      height: 520px;
+      background:
+        radial-gradient(40% 40% at 70% 30%, rgba(168, 85, 247, .24), transparent 70%),
+        radial-gradient(35% 35% at 30% 70%, rgba(34, 197, 94, .18), transparent 70%);
+    }
+
+    .interactive-card {
+      background-image: linear-gradient(to right, var(--panel-2) 0%, var(--panel) 51%, var(--panel-2) 100%);
+      background-size: 200% auto;
+      border: 1px solid var(--border);
+      transition: background-position .45s ease, transform .18s ease, box-shadow .2s ease, border-color .2s ease;
+      will-change: transform, background-position;
+    }
+
+    .interactive-card:hover {
+      background-position: right center;
+      transform: translateY(-3px);
+      border-color: #acaaaa;
+      box-shadow: 0 0 0 1px #b4b4b4 inset, 0 8px 24px rgba(102, 102, 102, 0.35), 0 0 18px rgba(255, 255, 255, .06);
+    }
+
+    .fade-in-up {
+      animation: fadeUp .45s ease-out both;
+    }
+
+    @keyframes fadeUp {
+      from {
+        opacity: 0;
+        transform: translateY(10px);
+      }
+
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
+    }
+
+    ::-webkit-scrollbar {
+      height: 6px;
+      width: 8px
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #2f2f2f;
+      border-radius: 999px
+    }
+
+    ::-webkit-scrollbar-track {
+      background: #161616
+    }
+
+    /* Seamless ticker (no keyframes) */
+    .ticker-viewport {
+      overflow: hidden;
+    }
+
+    .ticker-track {
+      display: flex;
+      white-space: nowrap;
+      gap: 28px;
+      will-change: transform;
+      transform: translateX(0);
+    }
+
+    .suggestions {
+      position: absolute;
+      top: 100%;
+      left: 0;
+      right: 0;
+      z-index: 9999;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      border-top: 0;
+      border-radius: 0 0 .75rem .75rem;
+      max-height: 18rem;
+      overflow: auto;
+    }
+
+    .suggestion-item {
+      padding: .6rem .8rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: .6rem;
+    }
+
+    .suggestion-item:hover {
+      background: #262626;
+    }
+
+    .drag-ghost {
+      opacity: .6
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      border-radius: .75rem;
+      padding: .7rem 1rem;
+      font-weight: 600;
+      transition: transform .08s, filter .2s
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.1)
+    }
+
+    .btn-primary:active {
+      transform: translateY(1px) scale(.99)
+    }
+  </style>
+</head>
+
+<body class="orb-bg min-h-screen">
+  <header class="fixed top-0 inset-x-0 z-40 border-b" style="background:var(--panel); border-color:var(--border);">
+    <div id="tickerWrap" class="ticker-viewport" style="background:#171717;">
+      <div id="tickerTrack" class="ticker-track px-4 py-2 text-sm">
+        <span class="opacity-70">Loading market data…</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="pt-16 md:pt-[4.5rem] pb-20">
+    <section class="mx-auto max-w-7xl px-4 space-y-8 fade-in-up">
+      <div class="flex items-center justify-between">
+        <h1 class="text-2xl md:text-3xl font-semibold tracking-tight">Crypto Liquid</h1>
+      </div>
+
+      <div class="relative z-[100] interactive-card rounded-2xl p-4 md:p-6">
+        <div class="flex flex-col md:flex-row md:items-end gap-3 md:gap-4">
+          <div class="w-full md:flex-1 relative">
+            <label class="block text-sm mb-1 opacity-80">Search asset (name or symbol)</label>
+            <div class="relative">
+              <input id="assetSearch" autocomplete="off"
+              class="w-full rounded-xl bg-[#1a1a1d] border outline-none focus:ring-2 focus:ring-pink-500/40 focus:border-pink-600 border-[#2a2a2a] px-4 py-3 pr-10"
+              placeholder="e.g. Bitcoin, ETH, SOL" />
+              <svg class="absolute right-3 top-1/2 -translate-y-1/2 opacity-60" width="18" height="18"
+                viewBox="0 0 24 24" fill="none">
+                <path d="M21 21l-4.3-4.3M17 10.5A6.5 6.5 0 1 1 4 10.5a6.5 6.5 0 0 1 13 0Z" stroke="currentColor"
+                  stroke-width="1.5" />
+              </svg>
+            </div>
+            <div id="suggestions" class="suggestions hidden"></div>
+          </div>
+          <button id="addBtn" class="btn-primary self-stretch md:self-auto">Add Asset</button>
+        </div>
+        <p class="text-xs mt-2 opacity-70">Pick a suggestion or just type and press <b>Add Asset</b>.</p>
+      </div>
+
+      <section>
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="text-xl font-semibold">Watchlist</h2>
+          <div class="text-xs opacity-70">Drag cards to reorder • Auto-saves</div>
+        </div>
+        <div id="watchlist" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 md:gap-6"></div>
+        <div id="emptyState" class="mt-6 text-sm opacity-70">No assets yet. Add your first coin above.</div>
+      </section>
+
+      <section class="space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="text-xl font-semibold">Latest News</h2>
+          <div class="flex items-center gap-2">
+            <label class="text-sm opacity-80">Source</label>
+            <select id="newsSource" class="rounded-xl bg-[#1a1a1d] border border-[#2a2a2a] px-3 py-2 text-sm">
+            <option value="coindesk">CoinDesk</option>
+            <option value="cointelegraph">Cointelegraph</option>
+            <option value="theblock">The Block</option>
+          </select>
+          </div>
+        </div>
+        <div id="newsGrid" class="grid sm:grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+          <div class="interactive-card rounded-2xl p-3">
+            <div class="aspect-[16/10] w-full rounded-lg bg-[#151515] border border-[#262626]"></div>
+            <div class="mt-2 text-sm opacity-70">Loading news…</div>
+          </div>
+        </div>
+      </section>
+    </section>
+  </main>
+
+  <div id="toast" class="fixed bottom-4 left-1/2 -translate-x-1/2 px-4 py-2 rounded-xl text-sm hidden"
+    style="background:#202020; border:1px solid var(--border);"></div>
+
+  <script>
+    /* ===== Helpers & State ===== */
+const $  = s => document.querySelector(s);
+const $$ = s => Array.from(document.querySelectorAll(s));
+const fmtUSD = n => new Intl.NumberFormat('en-US',{style:'currency',currency:'USD',maximumFractionDigits:2}).format(n ?? 0);
+const showToast = (msg, ms=2200) => { const el=$('#toast'); el.textContent=msg; el.classList.remove('hidden'); clearTimeout(showToast._t); showToast._t=setTimeout(()=>el.classList.add('hidden'),ms); };
+
+const COINGECKO = 'https://api.coingecko.com/api/v3';
+const LS_KEY    = 'crypto-liquid-watchlist-v1';
+const LS_NEWS   = 'crypto-liquid-news-source';
+const DEFAULT_COINS = ['bitcoin','ethereum','solana','binancecoin'];
+
+const state = { watchlist: [], coinData: new Map(), typingTimer:null, selectedSuggestion:null, draggingCard:null };
+
+/* Global guards */
+window.addEventListener('unhandledrejection', (e)=>{ console.warn('Unhandled promise', e.reason); showToast('Network busy. Retrying…'); e.preventDefault(); });
+window.addEventListener('error', (e)=>{ console.warn('Runtime error', e.message); });
+
+/* Cache DOM */
+const watchlistEl   = $('#watchlist');
+const emptyStateEl  = $('#emptyState');
+const searchInput   = $('#assetSearch');
+const suggestionsBox= $('#suggestions');
+
+/* Offline fallback for search labels */
+const OFFLINE_COINS = [
+  {id:'bitcoin', symbol:'btc', name:'Bitcoin'},
+  {id:'ethereum', symbol:'eth', name:'Ethereum'},
+  {id:'solana', symbol:'sol', name:'Solana'},
+  {id:'binancecoin', symbol:'bnb', name:'BNB'},
+  {id:'ripple', symbol:'xrp', name:'XRP'},
+  {id:'cardano', symbol:'ada', name:'Cardano'},
+  {id:'dogecoin', symbol:'doge', name:'Dogecoin'},
+  {id:'polkadot', symbol:'dot', name:'Polkadot'},
+  {id:'avalanche-2', symbol:'avax', name:'Avalanche'},
+  {id:'chainlink', symbol:'link', name:'Chainlink'},
+  {id:'tron', symbol:'trx', name:'TRON'},
+  {id:'litecoin', symbol:'ltc', name:'Litecoin'},
+  {id:'matic-network', symbol:'matic', name:'Polygon'},
+  {id:'shiba-inu', symbol:'shib', name:'Shiba Inu'},
+  {id:'uniswap', symbol:'uni', name:'Uniswap'}
+];
+
+/* ===== Storage ===== */
+function saveState(){ localStorage.setItem(LS_KEY, JSON.stringify({ watchlist: state.watchlist })); }
+function loadState(){
+  try{
+    const raw = localStorage.getItem(LS_KEY);
+    if(raw){ const p = JSON.parse(raw); state.watchlist = Array.isArray(p.watchlist) ? p.watchlist : []; }
+  }catch{}
+}
+function loadNewsChoice(){ try{ const v = localStorage.getItem(LS_NEWS); if(v){ $('#newsSource').value = v; } }catch{} }
+function saveNewsChoice(v){ try{ localStorage.setItem(LS_NEWS, v); }catch{} }
+
+/* ===== Networking with timeout/retry ===== */
+async function httpJson(url, {timeoutMs=8000, retries=2} = {}){
+  for(let attempt=0; attempt<=retries; attempt++){
+    const controller = new AbortController();
+    const t = setTimeout(()=>controller.abort(), timeoutMs);
+    try{
+      const res = await fetch(url, {headers:{'accept':'application/json'}, signal: controller.signal});
+      clearTimeout(t);
+      if(!res.ok) throw new Error('HTTP '+res.status);
+      return await res.json();
+    }catch(err){
+      clearTimeout(t);
+      if(attempt === retries) throw err;
+      await new Promise(r=>setTimeout(r, 600));
+    }
+  }
+}
+
+/* ===== CoinGecko ===== */
+async function fetchTopForTicker(){
+  try{
+    return await httpJson(`${COINGECKO}/coins/markets?vs_currency=usd&order=market_cap_desc&per_page=10&page=1&sparkline=false&price_change_percentage=24h`, {retries:1});
+  }catch(e){ console.warn('Ticker fetch failed', e); return []; }
+}
+async function searchCoins(q){
+  if(!q || !q.trim()) return [];
+  try{
+    const data = await httpJson(`${COINGECKO}/search?query=${encodeURIComponent(q.trim())}`, {retries:1});
+    return (data?.coins ?? []).slice(0,10);
+  }catch(e){
+    const s = q.trim().toLowerCase();
+    return OFFLINE_COINS.filter(c => c.name.toLowerCase().includes(s) || c.symbol.toLowerCase().includes(s)).slice(0,10)
+      .map(c => ({ id:c.id, symbol:c.symbol, name:c.name, thumb:'' }));
+  }
+}
+async function fetchCoinsByIds(ids){
+  if(!ids?.length) return [];
+  try{
+    return await httpJson(`${COINGECKO}/coins/markets?vs_currency=usd&ids=${encodeURIComponent(ids.join(','))}&order=market_cap_desc&sparkline=false&price_change_percentage=24h`, {retries:1});
+  }catch(e){ console.warn('markets failed', e); return []; }
+}
+
+/* ===== Seamless Ticker (rAF loop) ===== */
+const tickerViewport = document.getElementById('tickerWrap');
+const tickerTrack    = document.getElementById('tickerTrack');
+
+const ticker = {
+  speed: 50,           // px/sec
+  offset: 0,           // negative to move left
+  loopWidth: 0,        // width of one exact sequence
+  rafId: null,
+  lastTs: 0,
+  running: false,
+  FORCE_MOTION: true   // <— ensure it moves regardless of OS reduced-motion
+};
+
+function makeSequenceHTML(itemsHTML){
+  return `<div class="ticker-seq" style="display:flex;gap:28px;align-items:center;">${itemsHTML}</div>`;
+}
+async function setTickerContent(itemsHTML){
+  tickerTrack.innerHTML = makeSequenceHTML(itemsHTML)+makeSequenceHTML(itemsHTML)+makeSequenceHTML(itemsHTML);
+  try { if (document.fonts && document.fonts.ready) await document.fonts.ready; } catch {}
+  const seq = tickerTrack.querySelector('.ticker-seq');
+  ticker.loopWidth = seq ? seq.getBoundingClientRect().width : 0;
+  if (ticker.loopWidth > 0) {
+    let pos = ((-ticker.offset) % ticker.loopWidth + ticker.loopWidth) % ticker.loopWidth;
+    ticker.offset = -pos;
+    tickerTrack.style.transform = `translateX(${ticker.offset}px)`;
+  }
+}
+function tickerStep(ts){
+  if(!ticker.running) return;
+  if(!ticker.lastTs) ticker.lastTs = ts;
+  const dt = (ts - ticker.lastTs)/1000;
+  ticker.lastTs = ts;
+
+  // Respect reduced motion only if FORCE_MOTION is false
+  const prefersReduced = !ticker.FORCE_MOTION && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const v = prefersReduced ? 0 : ticker.speed;
+
+  ticker.offset -= v * dt;
+  if (ticker.loopWidth > 0 && -ticker.offset >= ticker.loopWidth) {
+    ticker.offset += ticker.loopWidth;
+  }
+  tickerTrack.style.transform = `translateX(${ticker.offset}px)`;
+  ticker.rafId = requestAnimationFrame(tickerStep);
+}
+function startTicker(){
+  if(ticker.running) return;
+  ticker.running = true;
+  ticker.lastTs = 0;
+  ticker.rafId = requestAnimationFrame(tickerStep);
+}
+function stopTicker(){
+  ticker.running = false;
+  ticker.lastTs = 0;
+  if (ticker.rafId) cancelAnimationFrame(ticker.rafId);
+}
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden) stopTicker(); else startTicker(); });
+
+let lastGoodTickerHTML = '<span class="opacity-70">Loading market data…</span>';
+
+/* Start animation immediately with placeholder to guarantee movement */
+(async function primeTicker(){
+  await setTickerContent(lastGoodTickerHTML);
+  startTicker();
+})();
+
+async function buildTicker(){
+  try{
+    const data = await fetchTopForTicker();
+    if(!data.length){
+      await setTickerContent(lastGoodTickerHTML);
+      // keep running
+    } else {
+      const frag = data.map(c=>{
+        const ch = c?.price_change_percentage_24h ?? 0, sign = ch>=0?'+':'';
+        const cls = ch>=0?'text-[var(--gain)]':'text-[var(--loss)]';
+        return `<span class="flex items-center gap-2">
+          <img src="${c.image}" class="w-5 h-5 rounded-full" alt="">
+          <span class="opacity-90">${(c.symbol||'').toUpperCase()}</span>
+          <span class="opacity-80">${fmtUSD(c.current_price)}</span>
+          <span class="${cls}">${sign}${(ch||0).toFixed(2)}%</span>
+        </span>`;
+      }).join('');
+      lastGoodTickerHTML = frag;
+      await setTickerContent(lastGoodTickerHTML);
+      // animation continues without reset
+    }
+  }catch{
+    await setTickerContent(lastGoodTickerHTML);
+  }finally{
+    clearTimeout(buildTicker._t);
+    buildTicker._t = setTimeout(buildTicker, 60000);
+  }
+}
+
+/* ===== Suggestions ===== */
+let searchDebounce;
+function clearSuggestions(){ suggestionsBox.innerHTML=''; suggestionsBox.classList.add('hidden'); }
+function openSuggestions(items){
+  if(!items.length){ clearSuggestions(); return; }
+  suggestionsBox.innerHTML = items.map(item=>`
+    <div class="suggestion-item" data-id="${item.id}" data-symbol="${item.symbol}">
+      ${item.thumb ? `<img src="${item.thumb}" class="w-5 h-5 rounded-full" alt="">` : `<div class="w-5 h-5 rounded-full bg-[#2b2b2b]"></div>`}
+      <div class="flex-1 flex items-baseline justify-between gap-2">
+        <span class="text-sm">${item.name}</span>
+        <span class="text-xs opacity-70">${(item.symbol||'').toUpperCase()}</span>
+      </div>
+    </div>`).join('');
+  suggestionsBox.classList.remove('hidden');
+}
+searchInput.addEventListener('input', ()=>{
+  const q = searchInput.value; state.selectedSuggestion=null;
+  clearTimeout(searchDebounce);
+  searchDebounce = setTimeout(async ()=>{
+    try{
+      openSuggestions(await searchCoins(q));
+    }catch(e){
+      console.warn('search error', e);
+      openSuggestions([]);
+    }
+  }, 200);
+});
+suggestionsBox.addEventListener('click', (e)=>{
+  const item = e.target.closest('.suggestion-item'); if(!item) return;
+  const id=item.getAttribute('data-id'); const name=item.querySelector('span.text-sm')?.textContent||''; const symbol=item.getAttribute('data-symbol');
+  state.selectedSuggestion = { id, name, symbol };
+  searchInput.value = `${name} (${(symbol||'').toUpperCase()})`; clearSuggestions();
+});
+document.addEventListener('click', (e)=>{ if(!suggestionsBox.contains(e.target) && !searchInput.contains(e.target)) clearSuggestions(); });
+
+/* ===== Watchlist + DnD ===== */
+function renderEmptyState(){ emptyStateEl.classList.toggle('hidden', state.watchlist.length!==0); }
+
+function cardTemplate(c, i){
+  const price = c.price ?? 0, change = c.change24h ?? 0, dir = change>=0?'var(--gain)':'var(--loss)', sign = change>=0?'+':'';
+  const delay = i*60;
+  return `<div class="interactive-card wl-card rounded-2xl p-4 md:p-5 flex flex-col gap-4 fade-in-up" style="animation-delay:${delay}ms" draggable="true" data-id="${c.id}">
+    <div class="flex items-start gap-3">
+      <img src="${c.image || 'https://cdn.jsdelivr.net/gh/twitter/twemoji@14.0.2/assets/svg/1f4b0.svg'}" class="w-9 h-9 rounded-full bg-[#151515]" alt="">
+      <div class="flex-1">
+        <div class="flex items-center gap-2">
+          <h3 class="font-semibold">${c.name || (c.symbol?.toUpperCase() || c.id)}</h3>
+          <span class="text-xs opacity-70">${(c.symbol||'—').toUpperCase()}</span>
+        </div>
+        <div class="text-sm opacity-80">
+          ${price ? fmtUSD(price) : '—'} • <span style="color:${dir}">${sign}${(change||0).toFixed(2)}%</span> 24h
+        </div>
+      </div>
+      <button class="text-sm opacity-70 hover:opacity-100" data-remove="${c.id}" title="Remove">×</button>
+    </div>
+    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      <div>
+        <label class="text-xs opacity-80 mb-1 block">Amount (${(c.symbol||'—').toUpperCase()})</label>
+        <input inputmode="decimal" data-amt="${c.id}" class="w-full rounded-xl bg-[#1a1a1d] border border-[#2a2a2a] px-3 py-2" placeholder="0.0">
+      </div>
+      <div>
+        <label class="text-xs opacity-80 mb-1 block">Value (USD)</label>
+        <input inputmode="decimal" data-usd="${c.id}" class="w-full rounded-xl bg-[#1a1a1d] border border-[#2a2a2a] px-3 py-2" placeholder="$0.00">
+      </div>
+    </div>
+  </div>`;
+}
+
+function attachCardInteractions(card){
+  card.querySelector('[data-remove]')?.addEventListener('click', (e)=>{
+    const id = e.currentTarget.getAttribute('data-remove');
+    state.watchlist = state.watchlist.filter(x=>x!==id); saveState(); renderWatchlist(); showToast('Removed');
+  });
+
+  const id = card.getAttribute('data-id');
+  const price = state.coinData.get(id)?.price || 0;
+  const amt = card.querySelector(`[data-amt="${id}"]`);
+  const usd = card.querySelector(`[data-usd="${id}"]`);
+  let lock=false;
+
+  amt.addEventListener('input', ()=>{
+    if(lock) return; lock=true;
+    const a = parseFloat((amt.value||'').replace(/,/g,''))||0;
+    const value = a * price;
+    usd.value = value < 1 ? value.toFixed(6) : value.toFixed(2);
+    lock=false;
+  });
+  usd.addEventListener('input', ()=>{
+    if(lock) return; lock=true;
+    const v = parseFloat((usd.value||'').replace(/[$,]/g,''))||0;
+    const amount = price ? (v/price) : 0;
+    amt.value = amount.toFixed(price < 1 ? 8 : 6);
+    lock=false;
+  });
+
+  card.addEventListener('dragstart', (e)=>{ state.draggingCard=card; card.classList.add('drag-ghost'); e.dataTransfer.effectAllowed='move'; e.dataTransfer.setData('text/plain', id); });
+  card.addEventListener('dragend', ()=>{ card.classList.remove('drag-ghost'); state.draggingCard=null; persistOrderFromDOM(); });
+}
+
+function getDragAfterElement(container, y){
+  const els=[...container.querySelectorAll('.wl-card:not(.drag-ghost)')];
+  let closest={offset:Number.NEGATIVE_INFINITY, element:null};
+  for(const child of els){
+    const box=child.getBoundingClientRect(); const offset = y - (box.top + box.height/2);
+    if(offset < 0 && offset > closest.offset){ closest={offset, element:child}; }
+  }
+  return closest.element;
+}
+function persistOrderFromDOM(){
+  state.watchlist = [...watchlistEl.querySelectorAll('.wl-card')].map(el=>el.getAttribute('data-id'));
+  saveState();
+}
+watchlistEl.addEventListener('dragover', (e)=>{
+  if(!state.draggingCard) return; e.preventDefault();
+  const after = getDragAfterElement(watchlistEl, e.clientY);
+  if(after==null) watchlistEl.appendChild(state.draggingCard); else watchlistEl.insertBefore(state.draggingCard, after);
+});
+watchlistEl.addEventListener('drop', (e)=>{ e.preventDefault(); persistOrderFromDOM(); showToast('Reordered'); });
+
+/* Batch-render + resilient price refresh */
+async function renderWatchlist(){
+  renderEmptyState();
+  const ids = [...state.watchlist];
+  if(ids.length===0){ watchlistEl.innerHTML=''; return; }
+
+  const modelsInitial = ids.map(id => state.coinData.get(id) || { id, symbol:id, name:id, image:'', price:state.coinData.get(id)?.price ?? 0, change24h:state.coinData.get(id)?.change24h ?? 0 });
+  watchlistEl.innerHTML = modelsInitial.map((c,i)=>cardTemplate(c,i)).join('');
+  [...watchlistEl.children].forEach(attachCardInteractions);
+
+  try{
+    const fresh = await fetchCoinsByIds(ids);
+    if(Array.isArray(fresh) && fresh.length){
+      fresh.forEach(d=>{
+        state.coinData.set(d.id, {
+          id:d.id, symbol:d.symbol, name:d.name, image:d.image,
+          price:d.current_price, change24h:d.price_change_percentage_24h
+        });
+      });
+      const models = ids.map(id => state.coinData.get(id));
+      watchlistEl.innerHTML = models.map((c,i)=>cardTemplate(c,i)).join('');
+      [...watchlistEl.children].forEach(attachCardInteractions);
+    }
+  }catch(e){
+    console.warn('Price refresh failed; keeping previous values', e);
+  }finally{
+    clearTimeout(renderWatchlist._t);
+    renderWatchlist._t = setTimeout(renderWatchlist, 60000);
+  }
+}
+
+/* ===== Add Asset ===== */
+async function resolveInputToId(){
+  if(state.selectedSuggestion?.id) return state.selectedSuggestion.id;
+  const q = (searchInput.value||'').trim();
+  if(!q) return null;
+  const items = await searchCoins(q);
+  return items?.[0]?.id || null;
+}
+$('#addBtn').addEventListener('click', async ()=>{
+  try{
+    const id = await resolveInputToId();
+    if(!id){ showToast('Could not find that asset'); return; }
+    if(state.watchlist.includes(id)){ showToast('Already in watchlist'); return; }
+    const label = OFFLINE_COINS.find(c=>c.id===id) || {id, symbol:id.slice(0,4), name:id};
+    state.coinData.set(id, { id:label.id, symbol:label.symbol, name:label.name, image:'', price:state.coinData.get(id)?.price ?? 0, change24h:0 });
+    state.watchlist.push(id);
+    saveState();
+    state.selectedSuggestion=null; searchInput.value='';
+    await renderWatchlist();
+    showToast('Added');
+  }catch(e){
+    console.warn('Add failed', e);
+    showToast('Add failed. Try again.');
+  }
+});
+
+/* ===== News ===== */
+const NEWS_FEEDS = {
+  coindesk: 'https://www.coindesk.com/arc/outboundfeeds/rss/?outputType=xml',
+  cointelegraph: 'https://cointelegraph.com/rss',
+  theblock: 'https://www.theblock.co/rss.xml',
+};
+async function fetchNews(sourceKey){
+  const feed = NEWS_FEEDS[sourceKey] || NEWS_FEEDS.coindesk;
+  try{
+    const res = await fetch(`https://api.rss2json.com/v1/api.json?rss_url=${encodeURIComponent(feed)}`);
+    if(!res.ok) throw 0;
+    const data=await res.json(); return data?.items?.slice(0,12)||[];
+  }catch{ return []; }
+}
+async function renderNews(){
+  const src = $('#newsSource').value, grid = $('#newsGrid');
+  grid.innerHTML='';
+  try{
+    const items = await fetchNews(src);
+    if(!items.length){
+      grid.innerHTML='<div class="interactive-card rounded-2xl p-3"><div class="aspect-[16/10] w-full rounded-lg bg-[#151515] border border-[#262626]"></div><div class="mt-2 text-sm opacity-70">News unavailable.</div></div>';
+      return;
+    }
+    grid.innerHTML = items.map((n,i)=>{
+      const date=new Date(n.pubDate||n.pub_date||Date.now()), title=n.title||'Untitled', link=n.link||n.guid||'#', thumb=n.thumbnail||n.enclosure?.link||''; const delay=i*40;
+      return `<a href="${link}" target="_blank" rel="noopener" class="interactive-card rounded-2xl p-3 flex flex-col gap-2 fade-in-up" style="animation-delay:${delay}ms">
+        <div class="aspect-[16/10] w-full overflow-hidden rounded-lg bg-[#151515] border border-[#262626]">${thumb?`<img src="${thumb}" class="w-full h-full object-cover" alt="">`:''}</div>
+        <div class="text-sm font-semibold leading-snug line-clamp-2">${title}</div>
+        <div class="text-[11px] opacity-70">${date.toLocaleString()}</div>
+      </a>`;
+    }).join('');
+  }catch(e){
+    console.warn('News load failed', e);
+    grid.innerHTML='<div class="interactive-card rounded-2xl p-3"><div class="aspect-[16/10] w-full rounded-lg bg-[#151515] border border-[#262626]"></div><div class="mt-2 text-sm opacity-70">News unavailable.</div></div>';
+  }
+}
+$('#newsSource').addEventListener('change', async (e)=>{
+  try{ localStorage.setItem(LS_NEWS, e.target.value); }catch{}
+  await renderNews();
+});
+
+/* ===== Init ===== */
+async function init(){
+  requestAnimationFrame(()=> document.querySelectorAll('.fade-in-up').forEach(el=> el.style.willChange='opacity, transform'));
+  const hadStateBefore = localStorage.getItem(LS_KEY) !== null;
+  loadState();
+  if (!hadStateBefore && state.watchlist.length === 0) {
+    state.watchlist = DEFAULT_COINS.slice();
+    saveState();
+  }
+  try{ const v = localStorage.getItem(LS_NEWS); if(v) $('#newsSource').value=v; }catch{}
+  renderEmptyState();
+
+  /* Build ticker data periodically (animation already running) */
+  buildTicker();
+
+  renderWatchlist();
+  renderNews();
+}
+init();
+  </script>
+</body>
+
+</html>
